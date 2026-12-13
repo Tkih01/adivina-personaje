@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestor de Personajes</title>
+  <link rel="stylesheet" href="/static/admin.css" />
+  
+</head>
+<body>
+  <div class="container">
+    <!-- Vista de Login -->
+    <div id="login-view" class="card login-card">
+      <h2>Acceso privado</h2>
+      <div id="login-error" class="error"></div>
+      <form id="login-form">
+        <label for="usuario">Usuario</label>
+        <input id="usuario" type="text" required autocomplete="username" />
+        <label for="password">Contraseña</label>
+        <input id="password" type="password" required autocomplete="current-password" />
+        <button type="submit" style="width: 100%;">Entrar</button>
+      </form>
+    </div>
+
+    <!-- Vista del Panel -->
+    <div id="panel-view" class="hidden">
+      <div class="topbar">
+        <h1>Gestor de Personajes</h1>
+        <button id="logout-btn" class="btn-secondary">Cerrar sesión</button>
+      </div>
+      <div class="card">
+        <div class="topbar" style="margin-bottom:0.5rem;">
+          <h2 style="margin:0;">Google Drive</h2>
+          <button id="sync-drive-btn" type="button">Sincronizar con Google Drive</button>
+        </div>
+      <div id="sync-msg"></div>
+
+      </div>
+      <div class="card">
+        <h2>Subir nuevo personaje</h2>
+        <div id="upload-msg"></div>
+        <form id="upload-form">
+          <div class="form-grid">
+            <div>
+              <label for="nombre">Nombre del personaje</label>
+              <input id="nombre" type="text" placeholder="Ej. Shrek" required />
+            </div>
+            <div>
+              <label for="categoria">Categoría</label>
+              <input id="categoria" type="text" list="categorias-list" placeholder="Ej. Películas, Anime, Amigos" value="General" />
+              <datalist id="categorias-list"></datalist>
+            </div>
+          </div>
+          <label for="imagen">Imagen</label>
+          <input id="imagen" type="file" accept="image/*" required />
+          <img id="preview" alt="Vista previa" />
+          <div>
+            <button type="submit" class="btn-full">Entrar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Personajes guardados (<span id="total-count">0</span>)</h2>
+        <div id="personajes-grid" class="grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const loginView = document.getElementById("login-view");
+    const panelView = document.getElementById("panel-view");
+    const loginError = document.getElementById("login-error");
+    const uploadMsg = document.getElementById("upload-msg");
+    const preview = document.getElementById("preview");
+    const imagenInput = document.getElementById("imagen");
+
+    async function checkAuth() {
+      const res = await fetch("/api/admin/me");
+      const data = await res.json();
+      if (data.authenticated) {
+        loginView.classList.add("hidden");
+        panelView.classList.remove("hidden");
+        cargarPersonajes();
+      } else {
+        panelView.classList.add("hidden");
+        loginView.classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginError.textContent = "";
+      const fd = new FormData();
+      fd.append("usuario", document.getElementById("usuario").value);
+      fd.append("password", document.getElementById("password").value);
+
+      const res = await fetch("/api/admin/login", { method: "POST", body: fd });
+      if (res.ok) {
+        checkAuth();
+      } else {
+        const err = await res.json();
+        loginError.textContent = err.detail || "Error al iniciar sesión";
+      }
+    });
+
+    document.getElementById("logout-btn").addEventListener("click", async () => {
+      await fetch("/api/admin/logout", { method: "POST" });
+      checkAuth();
+    });
+
+    imagenInput.addEventListener("change", () => {
+      const file = imagenInput.files[0];
+      if (!file) { preview.style.display = "none"; return; }
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+    });
+
+    document.getElementById("upload-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      uploadMsg.className = "";
+      uploadMsg.textContent = "Subiendo...";
+
+      const fd = new FormData();
+      fd.append("nombre", document.getElementById("nombre").value);
+      fd.append("categoria", document.getElementById("categoria").value);
+      fd.append("imagen", imagenInput.files[0]);
+
+      const res = await fetch("/api/admin/personajes", { method: "POST", body: fd });
+      if (res.ok) {
+        uploadMsg.className = "ok";
+        uploadMsg.textContent = "Personaje guardado correctamente.";
+        document.getElementById("nombre").value = "";
+        imagenInput.value = "";
+        preview.style.display = "none";
+        cargarPersonajes();
+      } else {
+        const err = await res.json();
+        uploadMsg.className = "error";
+        uploadMsg.textContent = err.detail || "No se pudo subir el personaje.";
+      }
+    });
+
+    async function cargarPersonajes() {
+      const res = await fetch("/api/admin/personajes");
+      if (!res.ok) return checkAuth();
+      const data = await res.json();
+
+      document.getElementById("total-count").textContent = data.personajes.length;
+
+      const datalist = document.getElementById("categorias-list");
+      datalist.innerHTML = data.categorias.map(c => `<option value="${c}"></option>`).join("");
+
+      const grid = document.getElementById("personajes-grid");
+      if (!data.personajes.length) {
+        grid.innerHTML = "<p style='color:#94a3b8'>Aún no hay personajes guardados.</p>";
+        return;
+      }
+
+      grid.innerHTML = data.personajes.map(p => `
+  <div class="item">
+    <img src="/uploads/${p.imagen}" alt="${p.nombre}" loading="lazy" />
+    <div class="item-body">
+      <input id="edit-nombre-${p.id}" type="text" value="${p.nombre.replace(/"/g, '&quot;')}" placeholder="Nombre" style="margin-bottom:0.35rem;padding:0.4rem;" />
+      <input id="edit-cat-${p.id}" type="text" list="categorias-list" value="${p.categoria.replace(/"/g, '&quot;')}" placeholder="Categoría" style="margin-bottom:0.45rem;padding:0.4rem;" />
+      <div style="display:flex;gap:0.4rem;margin-top:auto;">
+        <button type="button" style="flex:1;padding:0.4rem;font-size:0.8rem;" onclick="guardarEdicion(${p.id})">Guardar</button>
+        <button type="button" class="btn-danger" style="padding:0.4rem 0.6rem;" onclick="borrar(${p.id}, '${p.nombre.replace(/'/g, "\\'")}')">×</button>
+      </div>
+    </div>
+  </div>
+`).join(""); 
+
+    }
+
+    async function borrar(id, nombre) {
+      if (!confirm(`¿Eliminar a "${nombre}"?`)) return;
+      const res = await fetch(`/api/admin/personajes/${id}`, { method: "DELETE" });
+      if (res.ok) cargarPersonajes();
+    }
+
+    checkAuth();
+    document.getElementById("sync-drive-btn").addEventListener("click", async () => {
+  const msg = document.getElementById("sync-msg");
+  const btn = document.getElementById("sync-drive-btn");
+  btn.disabled = true;
+  msg.className = "";
+  msg.textContent = "Sincronizando imágenes desde Google Drive...";
+
+  const res = await fetch("/api/admin/sync-drive", { method: "POST" });
+  const data = await res.json();
+  btn.disabled = false;
+
+  if (res.ok) {
+    msg.className = "ok";
+    msg.textContent = `Listo: ${data.nuevos} nuevos, ${data.omitidos} ya existían, ${data.errores} errores.`;
+    cargarPersonajes();
+  } else {
+    msg.className = "error";
+    msg.textContent = data.detail || "Error al sincronizar con Drive.";
+  }
+});
+
+async function guardarEdicion(id) {
+  const nombre = document.getElementById(`edit-nombre-${id}`).value.trim();
+  const categoria = document.getElementById(`edit-cat-${id}`).value.trim();
+  if (!nombre) return;
+
+  const fd = new FormData();
+  fd.append("nombre", nombre);
+  fd.append("categoria", categoria || "General");
+
+  const res = await fetch(`/api/admin/personajes/${id}`, { method: "PUT", body: fd });
+  if (res.ok) {
+    cargarPersonajes();
+  }
+}
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+python-multipart
+python-dotenv
+itsdangerous
+Pillow
+google-api-python-client
+google-auth

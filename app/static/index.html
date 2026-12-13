@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adivina el Personaje</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <main class="app">
+    <!-- Pantalla de Inicio -->
+    <section id="view-home" class="card">
+      <h1>Adivina el Personaje</h1>
+      <p class="subtitle">Elige cómo quieren jugar hoy</p>
+      <div class="mode-grid">
+        <button id="btn-mode-single" class="mode-btn">
+          <strong>Un solo celular</strong>
+          <span>Solo uno</span>
+        </button>
+        <button id="btn-mode-multi" class="mode-btn">
+          <strong>Varios celulares (Sala)</strong>
+          <span>Varios celulares! </span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Modo 1: Configuración -->
+    <section id="view-single-setup" class="card hidden">
+      <div class="topbar">
+        <span>Modo: Un solo celular</span>
+        <button class="btn-secondary" style="padding:0.35rem 0.7rem;border:none;border-radius:8px;color:#fff;cursor:pointer;" onclick="mostrarVista('view-home')">Volver</button>
+      </div>
+      <h2>Preparar partida</h2>
+      <div id="single-error" class="error-msg"></div>
+
+      <label for="single-categoria">Categoría de personajes</label>
+      <select id="single-categoria">
+        <option value="Todas">Todas las categorías</option>
+      </select>
+
+      <label for="single-player-input">Jugadores (opcional, para llevar turnos y puntos)</label>
+      <div class="row" style="margin-bottom:0.6rem;">
+        <input id="single-player-input" type="text" placeholder="Nombre del jugador" style="margin-bottom:0;" />
+        <button id="btn-add-player" class="btn btn-secondary" style="flex:0 0 auto;width:auto;">Añadir</button>
+      </div>
+      <div id="single-players-chips" class="chips"></div>
+
+      <button id="btn-start-single" class="btn btn-success">Iniciar partida</button>
+    </section>
+
+    <!-- Modo 1: Pantalla intermedia anti-spoiler -->
+    <section id="view-single-ready" class="card hidden">
+      <div class="topbar">
+        <span id="single-ready-remaining">Quedan 0</span>
+        <button class="btn-secondary" style="padding:0.35rem 0.7rem;border:none;border-radius:8px;color:#fff;cursor:pointer;" onclick="terminarPartidaLocal()">Salir</button>
+      </div>
+      <div class="turn-banner">
+        <h2 id="single-turn-title">Siguiente turno</h2>
+        <p class="subtitle">Gira la pantalla hacia los demás para que solo ellos vean el personaje.</p>
+        <button id="btn-reveal-card" class="btn">Mostrar personaje</button>
+      </div>
+    </section>
+
+    <!-- Modo 1: Personaje en pantalla -->
+    <section id="view-single-card" class="card hidden">
+      <div class="topbar">
+        <span id="single-card-player">Adivina</span>
+        <span id="single-card-remaining">Quedan 0</span>
+      </div>
+      <div class="character-box">
+        <img id="single-card-img" src="" alt="Personaje" />
+        <div id="single-card-name" class="character-name"></div>
+      </div>
+      <div class="row">
+        <button id="btn-single-skip" class="btn btn-warning">Saltar</button>
+        <button id="btn-single-guessed" class="btn btn-success">¡Adivinó!</button>
+      </div>
+    </section>
+
+    <!-- Modo 1: Fin de partida -->
+    <section id="view-single-end" class="card hidden">
+      <h2>¡Se acabaron los personajes!</h2>
+      <p class="subtitle">Todos los personajes siguen guardados para la siguiente partida.</p>
+      <ul id="single-score-list" class="score-list"></ul>
+      <div class="row">
+        <button id="btn-single-replay" class="btn btn-success">Jugar otra vez</button>
+        <button class="btn btn-secondary" onclick="mostrarVista('view-home')">Inicio</button>
+      </div>
+    </section>
+    <!-- Modo 2: Crear o unirse a sala -->
+    <section id="view-multi-entry" class="card hidden">
+      <div class="topbar">
+        <span>Modo: Varios celulares</span>
+        <button class="btn-secondary btn-sm" onclick="mostrarVista('view-home')">Volver</button>
+      </div>
+      <h2>Entrar a una sala</h2>
+      <div id="multi-entry-error" class="error-msg"></div>
+
+      <label for="multi-nombre">Tu nombre</label>
+      <input id="multi-nombre" type="text" placeholder="Ej. Carlos" maxlength="24" />
+
+      <button id="btn-create-room" class="btn btn-success">Crear sala nueva</button>
+
+      <div class="divider-text">o únete a una sala existente</div>
+
+      <label for="multi-codigo">Código de sala</label>
+      <div class="row row-inline">
+        <input id="multi-codigo" type="text" placeholder="Ej. ABCD" maxlength="4" />
+        <button id="btn-join-room" class="btn btn-auto">Unirme</button>
+      </div>
+    </section>
+
+    <!-- Modo 2: Lobby de espera -->
+    <section id="view-multi-lobby" class="card hidden">
+      <div class="topbar">
+        <span>Sala en espera</span>
+        <button class="btn-secondary btn-sm" onclick="salirSala()">Salir</button>
+      </div>
+
+      <div class="room-code-box">
+        <div class="subtitle" style="margin-bottom:0.25rem;">Código de sala</div>
+        <div id="lobby-code" class="room-code">----</div>
+        <button id="btn-copy-link" class="btn btn-secondary" style="margin-top:0.75rem;">Copiar enlace de invitación</button>
+        <div id="copy-feedback" class="copy-feedback"></div>
+      </div>
+
+      <div id="lobby-error" class="error-msg"></div>
+
+      <div id="lobby-cat-wrapper" class="hidden">
+        <label for="multi-categoria">Categoría de personajes</label>
+        <select id="multi-categoria">
+          <option value="Todas">Todas las categorías</option>
+        </select>
+      </div>
+      <p id="lobby-cat-readonly" class="subtitle"></p>
+
+      <h3>Jugadores conectados (<span id="lobby-count">0</span>)</h3>
+      <ul id="lobby-players" class="player-list"></ul>
+
+      <button id="btn-start-multi" class="btn btn-success hidden">Iniciar partida</button>
+      <p id="lobby-wait-msg" class="subtitle hidden">Esperando a que el anfitrión inicie la partida...</p>
+    </section>
+
+    <!-- Modo 2: Partida en curso -->
+    <section id="view-multi-game" class="card hidden">
+      <div class="topbar">
+        <span id="game-room-label">Sala ----</span>
+        <span id="game-remaining">Quedan 0</span>
+      </div>
+
+      <!-- Pantalla del adivinador -->
+      <div id="game-guesser-view" class="guesser-box hidden">
+        <h2>¡Es tu turno de adivinar!</h2>
+        <p class="subtitle">Escucha las pistas de los demás jugadores y trata de descubrir quién te tocó.</p>
+      </div>
+
+      <!-- Pantalla de quienes dan pistas -->
+      <div id="game-clues-view" class="hidden">
+        <p class="subtitle">Está adivinando: <strong id="game-current-guesser"></strong></p>
+        <div class="character-box">
+          <img id="game-card-img" src="" alt="Personaje" />
+          <div id="game-card-name" class="character-name"></div>
+        </div>
+        <div class="row">
+          <button id="btn-multi-skip" class="btn btn-warning">Cambiar personaje</button>
+          <button id="btn-multi-guessed" class="btn btn-success">¡Adivinó!</button>
+        </div>
+      </div>
+
+      <div id="game-host-controls" class="hidden" style="margin-top:1rem;">
+        <button id="btn-back-lobby" class="btn btn-secondary">Volver al lobby</button>
+      </div>
+    </section>
+
+    <!-- Modo 2: Fin de partida -->
+    <section id="view-multi-end" class="card hidden">
+      <h2>¡Partida terminada!</h2>
+      <p class="subtitle">Se adivinaron todos los personajes de esta partida. Siguen guardados para jugar de nuevo.</p>
+      <ul id="multi-score-list" class="score-list"></ul>
+      <div class="row">
+        <button id="btn-multi-replay" class="btn btn-success hidden">Jugar otra vez</button>
+        <button class="btn btn-secondary" onclick="salirSala()">Salir</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
