@@ -1,0 +1,11 @@
+services:
+  juego:
+    build: .
+    container_name: adivina-personaje
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:3000:8000"
+    volumes:
+      - ./data:/app/data
